@@ -1,0 +1,183 @@
+---
+// Which workflows of THIS repository react to each event.
+const events = [
+  { id: 'push', label: 'push', on: 'on:\n  push:\n    branches: [main]\n    paths: [src/**]', targets: ['cd-production', 'labels-sync'] },
+  { id: 'pull_request', label: 'pull_request', on: 'on:\n  pull_request:', targets: ['ci'] },
+  { id: 'labeled', label: 'pull_request · labeled', on: 'on:\n  pull_request:\n    types: [labeled, synchronize]', targets: ['pr-extra-tests'] },
+  { id: 'issues', label: 'issues', on: 'on:\n  issues:\n    types: [opened]', targets: ['issue-triage'] },
+  { id: 'issue_comment', label: 'issue_comment', on: 'on:\n  issue_comment:\n    types: [created]', targets: ['chatops', 'audience-commands'] },
+  { id: 'workflow_dispatch', label: 'workflow_dispatch', on: 'on:\n  workflow_dispatch:\n    inputs: { pr: … }', targets: ['cd-production', 'pr-extra-tests', 'webcast-reset'] },
+  { id: 'workflow_call', label: 'workflow_call', on: 'on:\n  workflow_call:', targets: ['_build-site'] },
+];
+const workflows = [
+  'ci', '_build-site', 'cd-production', 'pr-extra-tests', 'chatops',
+  'audience-commands', 'issue-triage', 'labels-sync', 'webcast-reset',
+];
+---
+
+<div class="playground" data-playground>
+  <div class="col">
+    <div class="head">evento</div>
+    {
+      events.map((e) => (
+        <button type="button" data-event={e.id} data-targets={e.targets.join(' ')} data-on={e.on}>
+          {e.label}
+        </button>
+      ))
+    }
+  </div>
+  <div class="wire" aria-hidden="true"><span class="packet"></span></div>
+  <div class="col workflows">
+    <div class="head">.github/workflows/</div>
+    <ul>
+      {workflows.map((w) => <li data-workflow={w}><span class="dot">●</span> {w}</li>)}
+    </ul>
+  </div>
+  <pre class="on" aria-live="polite">Pulsa un evento →</pre>
+</div>
+
+<style>
+  .playground {
+    display: grid;
+    grid-template-columns: 420px 120px 520px 1fr;
+    gap: 24px;
+    align-items: start;
+    font-size: 22px;
+  }
+
+  .head {
+    color: var(--color-mute);
+    margin-bottom: 8px;
+  }
+
+  .col {
+    display: grid;
+    gap: 10px;
+  }
+
+  button {
+    font: inherit;
+    text-align: left;
+    color: var(--color-cyan);
+    background: var(--color-ink-deep);
+    border: 2px solid var(--color-line);
+    padding: 8px 14px;
+    cursor: pointer;
+  }
+
+  button[aria-pressed='true'] {
+    border-color: var(--color-cyan);
+    box-shadow: 0 0 18px rgb(0 229 255 / 0.35);
+  }
+
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 4px;
+  }
+
+  li {
+    color: var(--color-mute);
+    transition: color 0.2s;
+  }
+
+  li .dot {
+    color: var(--color-line);
+  }
+
+  li.hit {
+    color: var(--color-paper);
+    animation: hit 0.9s steps(3) var(--delay, 0s) both;
+  }
+
+  li.hit .dot {
+    color: var(--color-ok);
+  }
+
+  @keyframes hit {
+    0% {
+      color: var(--color-amber);
+    }
+  }
+
+  .wire {
+    position: relative;
+    height: 100%;
+    min-height: 400px;
+  }
+
+  .wire::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 0;
+    border-top: 2px dashed var(--color-line);
+  }
+
+  .packet {
+    position: absolute;
+    top: calc(50% - 8px);
+    left: 0;
+    width: 16px;
+    height: 16px;
+    background: var(--color-magenta);
+    opacity: 0;
+  }
+
+  .wire.fire .packet {
+    animation: travel 0.6s steps(6) forwards;
+  }
+
+  @keyframes travel {
+    0% {
+      opacity: 1;
+      left: 0;
+    }
+    100% {
+      opacity: 1;
+      left: calc(100% - 16px);
+    }
+  }
+
+  .on {
+    margin: 0;
+    padding: 20px;
+    border: 2px solid var(--color-line);
+    color: var(--color-amber);
+    min-height: 180px;
+    font: inherit;
+  }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-playground]').forEach((root) => {
+    const wire = root.querySelector<HTMLElement>('.wire');
+    const on = root.querySelector<HTMLElement>('.on');
+    root.querySelectorAll<HTMLButtonElement>('button[data-event]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const targets = (button.dataset.targets ?? '').split(' ');
+        root.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+        root.querySelectorAll<HTMLElement>('[data-workflow]').forEach((item) => {
+          item.classList.remove('hit');
+          const index = targets.indexOf(item.dataset.workflow ?? '');
+          if (index >= 0) {
+            void item.offsetWidth;
+            item.style.setProperty('--delay', `${0.6 + index * 0.15}s`);
+            item.classList.add('hit');
+          }
+        });
+        if (wire) {
+          wire.classList.remove('fire');
+          void wire.offsetWidth;
+          wire.classList.add('fire');
+        }
+        if (on) on.textContent = button.dataset.on ?? '';
+        document.dispatchEvent(new CustomEvent('replicante:react', { detail: { state: 'run', ms: 1200 } }));
+      });
+    });
+  });
+</script>
+

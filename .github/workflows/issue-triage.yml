@@ -1,0 +1,38 @@
+name: issue-triage
+
+# Classic, rule-based triage of the issues opened during the webcast.
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: read
+
+jobs:
+  triage:
+    name: triage by rules
+    if: vars.AUDIENCE_ENABLED == 'true' && github.event.issue.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      issues: write
+    steps:
+      - name: Apply rules
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const issue = context.payload.issue;
+            const rules = {
+              'tema:oidc': /\b(oidc|federad|identity|identidad|token)/i,
+              'tema:iac': /\b(bicep|terraform|infra|iac|what-?if)/i,
+              'tema:cicd': /\b(deploy|despliegue|pipeline|ci\/cd|release|build|pages)/i,
+              'tema:chatops': /\b(label|etiqueta|comentario|comando|chatops|slash)/i,
+              'tema:ia': /\b(agente|agentic|copilot|ia|ai|llm|prompt)\b/i,
+              'tema:seguridad': /\b(seguridad|security|secret|secreto|sha|permis|supply)/i,
+            };
+            const text = `${issue.title}\n${issue.body ?? ''}`;
+            const labels = Object.entries(rules).filter(([, re]) => re.test(text)).map(([label]) => label).slice(0, 3);
+            labels.push('triage:rules');
+            if (labels.length === 1) labels.push('needs-triage');
+            await github.rest.issues.addLabels({ ...context.repo, issue_number: issue.number, labels });
+            core.summary.addRaw(`#${issue.number} → ${labels.join(', ')}`).write();

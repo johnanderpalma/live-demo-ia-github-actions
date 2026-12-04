@@ -1,0 +1,29 @@
+---
+import Deck from '../layouts/Deck.astro';
+import { withBase } from '../lib/paths';
+---
+
+<Deck title="404 · replicante perdido">
+  <main class="lost">
+    <pre>{`$ gh run view
+error: job not found (404)
+
+   ▄▄▄
+  (×_×)   Este job no existe.
+  /▌▐\\    `}<a href={withBase('/')}>volver al deck →</a></pre>
+  </main>
+</Deck>
+
+<style>
+  .lost {
+    display: grid;
+    place-items: center;
+    height: 100%;
+    font-size: 28px;
+  }
+
+  pre {
+    font: inherit;
+  }
+</style>
+

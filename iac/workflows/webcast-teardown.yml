@@ -1,0 +1,56 @@
+name: iac-teardown
+
+# When no longer needed: delete the deployment stack (SWA + Live Wall storage and its role
+# assignment) without touching the rest of the shared resource group.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Type the repository name to confirm
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iac-deploy
+  cancel-in-progress: false
+
+jobs:
+  teardown:
+    name: delete deployment stack
+    if: inputs.confirm == github.event.repository.name
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: infra
+    permissions:
+      actions: write
+      contents: read
+      id-token: write
+    env:
+      RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+    steps:
+      - name: Azure login (OIDC, no secrets)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Delete stack and its managed resources
+        run: az stack group delete --name live-demo -g "$RESOURCE_GROUP" --action-on-unmanage deleteAll --yes
+
+      - name: Disable workflows that need the infrastructure
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for wf in iac-drift.yml audience-commands.yml issue-triage-agent.lock.yml cd-production.yml pr-preview.yml; do
+            gh workflow disable "$wf" || true
+          done
+          {
+            echo "## 💤 Infraestructura eliminada"
+            echo "Último paso (con tu usuario): \`./iac/bootstrap/teardown.ps1 -IdentityName <identity>\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+

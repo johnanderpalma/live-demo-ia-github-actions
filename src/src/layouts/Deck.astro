@@ -1,0 +1,49 @@
+---
+import '../styles/global.css';
+import fontUrl from '../assets/fonts/JetBrainsMono-Regular.woff2?url';
+import { webcast } from '../data/webcast';
+import { withBase } from '../lib/paths';
+
+interface Props {
+  title?: string;
+}
+const { title = `${webcast.title}: ${webcast.subtitle}` } = Astro.props;
+const description =
+  'Webcast: GitHub Actions para desplegar y automatizar el día a día del repositorio, y cómo un agente de IA construyó esta presentación. La presentación es la demo.';
+// GitHub Pages cannot set HTTP headers, so the policy travels in a <meta>. Only in builds: dev injects inline scripts.
+const csp = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: https://github.com https://avatars.githubusercontent.com",
+  "connect-src 'self' https://api.github.com",
+  "font-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'none'",
+].join('; ');
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    {import.meta.env.PROD && <meta http-equiv="Content-Security-Policy" content={csp} />}
+    <meta name="referrer" content="no-referrer" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="description" content={description} />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#201d1d" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content={withBase('og-image.svg')} />
+    <link rel="preload" href={fontUrl} as="font" type="font/woff2" crossorigin />
+    <link rel="icon" href={withBase('favicon.svg')} type="image/svg+xml" />
+    <title>{title}</title>
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>

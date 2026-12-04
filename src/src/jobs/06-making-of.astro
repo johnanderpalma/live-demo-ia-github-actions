@@ -1,0 +1,58 @@
+---
+import Slide from '../components/Slide.astro';
+import Terminal from '../components/Terminal.astro';
+---
+
+<Slide job="making-of" title="Making-of: la hizo un agente" mascot="thinking">
+  <h2><span class="prompt">$</span> git log <span class="dim">--reverse</span> <span class="ai">· hecha con IA</span></h2>
+  <div class="cols">
+    <Terminal
+      title="agente de IA · GitHub Copilot en VS Code"
+      lines={[
+        { kind: 'cmd', text: 'planifica una web para un webcast de GitHub Actions…' },
+        { kind: 'dim', text: '● modo plan: 9 iteraciones · preguntas antes de suponer' },
+        { kind: 'cmd', text: 'implementa' },
+        { kind: 'out', text: 'Astro + Tailwind · 9 workflows · Playwright · scripts' },
+        { kind: 'ok', text: '✓ versiones y SHA reales consultados con gh api' },
+        { kind: 'ok', text: '✓ astro check · tests · Lighthouse · actionlint · zizmor' },
+        { kind: 'ok', text: '✓ cada slide revisada en capturas a 1920×1080' },
+      ]}
+    />
+    <ol class="timeline">
+      <li data-step="1"><time>plan</time>De "Blazor en App Service" a "la presentación es la demo", iterando conmigo.</li>
+      <li data-step="2"><time>código</time>Escribió la web, los workflows, los tests y este guion.</li>
+      <li data-step="3"><time>verificar</time>Compiló, ejecutó tests y miró sus propias capturas.</li>
+      <li data-step="4"><time>publicar</time>Repo nuevo, un único commit limpio y GitHub Pages.</li>
+    </ol>
+  </div>
+  <Fragment slot="notes">
+    <p>Cuenta la historia real: empezó como una landing page y acabó siendo una presentación que se despliega sola.</p>
+    <p>Si hay tiempo, enseña el historial de la conversación o el plan generado.</p>
+  </Fragment>
+</Slide>
+
+<Slide job="making-of" title="El agente propone, yo decido" mascot="idle">
+  <h2><span class="prompt">$</span> diff <span class="dim">agente.md</span> humano.md</h2>
+  <div class="cols">
+    <div class="box" data-title="lo que el agente encontró y corrigió">
+      <ul class="list">
+        <li data-step="1">La fuente no traía los caracteres ┌─│█ de las cajas</li>
+        <li data-step="1">Slides que se desbordaban, vistas en sus capturas</li>
+        <li data-step="2">Un bug de navegación al probar el código Konami</li>
+        <li data-step="2">Un ID de Azure en el historial de git → un único commit limpio</li>
+      </ul>
+    </div>
+    <div class="box" data-title="lo que decidí yo">
+      <ul class="list">
+        <li data-step="3">Mascota propia: nada de marcas ajenas</li>
+        <li data-step="3">Sin Azure: GitHub Pages, gratis</li>
+        <li data-step="4">Abrir la participación a cualquiera</li>
+        <li data-step="4">Aprobar cada despliegue a producción</li>
+      </ul>
+    </div>
+  </div>
+  <p class="lead" data-step="5">Plan antes que código · tests y linters como red · <span class="ai">humano en el bucle</span> donde importa.</p>
+  <Fragment slot="notes">
+    <p>Mensaje: la IA no sustituye las barreras de este repo, las necesita. Las mismas reglas que protegen de una PR maliciosa protegen de un agente que se equivoca.</p>
+  </Fragment>
+</Slide>

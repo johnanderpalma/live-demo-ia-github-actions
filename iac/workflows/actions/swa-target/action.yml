@@ -1,0 +1,43 @@
+name: Resolve Static Web App target
+description: >-
+  Finds the Static Web App by tag and fetches its deployment token through the
+  already logged-in OIDC session. The token is masked and never stored as a GitHub secret.
+inputs:
+  resource-group:
+    description: Resource group that contains the Static Web App.
+    required: true
+outputs:
+  name:
+    description: Static Web App name.
+    value: ${{ steps.resolve.outputs.name }}
+  hostname:
+    description: Default (production) hostname.
+    value: ${{ steps.resolve.outputs.hostname }}
+  token:
+    description: Deployment token (masked).
+    value: ${{ steps.resolve.outputs.token }}
+runs:
+  using: composite
+  steps:
+    - name: Resolve name, hostname and deployment token
+      id: resolve
+      shell: bash
+      env:
+        RESOURCE_GROUP: ${{ inputs.resource-group }}
+      run: |
+        set -euo pipefail
+        name=$(az resource list -g "$RESOURCE_GROUP" --resource-type Microsoft.Web/staticSites \
+          --tag workload=live-demo --query '[0].name' -o tsv)
+        if [ -z "$name" ]; then
+          echo "::error::No Static Web App tagged workload=live-demo in $RESOURCE_GROUP. Run iac-deploy first."
+          exit 1
+        fi
+        token=$(az staticwebapp secrets list -n "$name" -g "$RESOURCE_GROUP" --query properties.apiKey -o tsv)
+        echo "::add-mask::$token"
+        hostname=$(az staticwebapp show -n "$name" -g "$RESOURCE_GROUP" --query defaultHostname -o tsv)
+        {
+          echo "name=$name"
+          echo "hostname=$hostname"
+          echo "token=$token"
+        } >> "$GITHUB_OUTPUT"
+

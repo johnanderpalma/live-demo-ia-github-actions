@@ -1,0 +1,89 @@
+---
+import Slide from '../components/Slide.astro';
+import CodeStepper from '../components/CodeStepper.astro';
+import Terminal from '../components/Terminal.astro';
+import { snippet, join } from '../lib/snippet';
+import cd from '../../../.github/workflows/cd-production.yml?raw';
+import ci from '../../../.github/workflows/ci.yml?raw';
+import { build, repoSlug } from '../data/webcast';
+
+const deploy = join([snippet(cd, 'environment:', 7), snippet(cd, '- name: Deploy', 5)]);
+const caller = snippet(ci, 'site:', 7);
+---
+
+<Slide job="cicd" title="OIDC: cero secretos" mascot="waiting">
+  <h2><span class="prompt">environment:</span> github-pages <span class="wait">⏸ waiting</span></h2>
+  <div class="cols">
+    <div>
+      <pre class="diagram">{`job "deploy"  ── id-token: write
+  │
+  ▼
+token OIDC firmado por GitHub (dura minutos)
+  sub = repo:${repoSlug}:
+        environment:github-pages
+  │
+  ▼
+GitHub Pages valida el token ──▶ publica`}</pre>
+      <p class="box" data-title="resultado" data-step="3">
+        <span class="ok">0 secretos</span>: ni tokens, ni contraseñas, ni claves que rotar.
+      </p>
+    </div>
+    <div class="small-code">
+      <CodeStepper code={deploy} lang="yaml" steps={['1-3', '4-7', '9-13']} title=".github/workflows/cd-production.yml" />
+    </div>
+  </div>
+  <Fragment slot="notes">
+    <p>1: el entorno <code>github-pages</code> tiene revisores obligatorios: el pipeline se para y espera a un humano.</p>
+    <p>2: <code>pages: write</code> + <code>id-token: write</code>, solo en este job. 3: <code>deploy-pages</code> usa ese token OIDC: el mismo mecanismo sirve para Azure, AWS o GCP.</p>
+  </Fragment>
+</Slide>
+
+<Slide job="cicd" title="Un build, muchos destinos" mascot="run">
+  <h2><span class="prompt">uses:</span> ./.github/workflows/_build-site.yml</h2>
+  <div class="cols">
+    <pre class="diagram">{`            ┌──────────────────────┐
+            │  _build-site.yml     │  workflow_call
+            │  npm ci · check ·    │  contents: read
+            │  build · guard GUIDs │  sin credenciales
+            └──────────┬───────────┘
+          ┌────────────┼──────────────┐
+          ▼            ▼              ▼
+         ci      cd-production  pr-extra-tests
+                 (github-pages)  (playwright)`}</pre>
+    <div class="small-code">
+      <CodeStepper code={caller} lang="yaml" title=".github/workflows/ci.yml" />
+      <p class="box" data-title="regla de oro" data-step="1">
+        El código de la PR se ejecuta <strong>solo</strong> en el build, sin OIDC ni permisos de escritura. El job que despliega solo recibe el artefacto.
+      </p>
+    </div>
+  </div>
+  <Fragment slot="notes">
+    <p>Reutilizar = un único sitio donde endurecer (guard de GUIDs, permisos, versiones).</p>
+  </Fragment>
+</Slide>
+
+<Slide job="cicd" title="DEMO 1 · cambiar esta slide" mascot="deploy">
+  <span class="demo-badge">● DEMO 1</span>
+  <h2><span class="prompt">$</span> git commit -m <span class="amber">"feat: nueva slide en vivo"</span></h2>
+  <div class="cols">
+    <Terminal
+      title="pull_request → ci → merge → cd-production"
+      lines={[
+        { kind: 'cmd', text: 'gh pr merge demo/slide --squash' },
+        { kind: 'dim', text: 'cd-production · build ✓' },
+        { kind: 'wait', text: '◐ deploy to GitHub Pages · esperando revisión' },
+        { kind: 'ok', text: '✓ Approved · publicado' },
+        { kind: 'ok', text: `run #${build.runNumber} → recarga y mira la barra de abajo 👇` },
+      ]}
+    />
+    <ol class="list">
+      <li data-step="1">PR <code>demo/slide</code> con el CI ya en verde.</li>
+      <li data-step="2">Merge → <code>cd-production</code> se para en <span class="wait">github-pages</span>.</li>
+      <li data-step="3">Apruebo → recargamos: cambia la slide <strong>y</strong> el run de la barra.</li>
+    </ol>
+  </div>
+  <Fragment slot="notes">
+    <p>Usa la rama <code>demo/slide</code>: añade una línea visible en esta slide. Pages tarda ~1 min en publicar tras aprobar.</p>
+  </Fragment>
+</Slide>
+

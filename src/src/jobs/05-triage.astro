@@ -1,0 +1,33 @@
+---
+import Slide from '../components/Slide.astro';
+import CodeStepper from '../components/CodeStepper.astro';
+import LiveWall from '../components/LiveWall.astro';
+import { snippet } from '../lib/snippet';
+import triage from '../../../.github/workflows/issue-triage.yml?raw';
+
+const rules = snippet(triage, 'const rules = {', 8);
+---
+
+<Slide job="triage" title="Triage por reglas" mascot="thinking">
+  <h2><span class="prompt">issues:</span> opened <span class="dim">→ clasificadas en segundos</span></h2>
+  <div class="cols wide-left small-code">
+    <CodeStepper code={rules} lang="javascript" title=".github/workflows/issue-triage.yml" />
+    <ul class="list">
+      <li data-step="1">Vuestras issues ya tienen <code>triage:rules</code> y sus temas.</li>
+      <li data-step="2">Rápido, gratis y predecible…</li>
+      <li data-step="3">…y ciego al contexto. ¿Y si la IA hiciera más? → <span class="ai">making-of</span></li>
+    </ul>
+  </div>
+  <Fragment slot="notes">
+    <p>Abre una issue del público en GitHub y enseña los labels que puso el workflow.</p>
+  </Fragment>
+</Slide>
+
+<Slide job="triage" title="DEMO 3 · vota" mascot="wave">
+  <span class="demo-badge">● DEMO 3</span>
+  <h2><span class="prompt">/</span>vota a | b | c <span class="dim">en la issue 📊 Encuesta</span></h2>
+  <LiveWall mode="poll" />
+  <Fragment slot="notes">
+    <p>La issue de encuesta la crea <code>webcast-reset</code> (modo prepare). Pega el enlace en el chat.</p>
+  </Fragment>
+</Slide>

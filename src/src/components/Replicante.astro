@@ -1,0 +1,414 @@
+---
+/**
+ * Replicante: original pixel-art mascot (neo-noir android in a trench coat).
+ * Inspired only by the cyberpunk/noir aesthetic; no characters, faces or logos from any film.
+ * The sprite is generated at build time from the character grid below; states are CSS-driven.
+ */
+interface Props {
+  state?: 'boot' | 'idle' | 'run' | 'waiting' | 'deploy' | 'success' | 'failure' | 'thinking' | 'wave' | 'shutdown' | 'dance';
+  size?: number;
+  id?: string;
+  class?: string;
+}
+
+const { state = 'idle', size = 220, id, class: className } = Astro.props;
+
+// 22 x 31 grid. Legend in `palette`. Each row must be exactly 22 chars.
+const grid = [
+  '........hhhhhh........',
+  '.......hhhhhhhh.......',
+  '......hhhhhhhhhh......',
+  '......hhhhhhhhhh......',
+  '......hssssssssh......',
+  '......hseesseesh......',
+  '......hssssssssh......',
+  '.......ssssssss.......',
+  '.......sssmmsss.......',
+  '........ssssss........',
+  '.....kkkkssssskkk.....',
+  '....kkkkkwwwwkkkkk....',
+  '...ccccccwwwwcccccc...',
+  '..cccccccwnnwccccccc..',
+  '..cCccccckwwkccccCcc..',
+  '..cCcccccckkccccccCc..',
+  '..cCcccccckkccccccCc..',
+  '..cCcccccckkccccccCc..',
+  '..cCnnnnnnnnnnnnnnCc..',
+  '..sCcccccckkccccccCr..',
+  '..s.cccccckkcccccc.r..',
+  '....cccccckkcccccc....',
+  '....cccccc..cccccc....',
+  '....ccccpp..ppcccc....',
+  '....cccpp....ppccc....',
+  '.....ccpp....ppcc.....',
+  '......pp......pp......',
+  '......pp......pp......',
+  '......pp......pp......',
+  '.....bbb......bbb.....',
+  '....bbbb......bbbb....',
+];
+
+const palette: Record<string, { fill: string; group: string }> = {
+  h: { fill: '#1a1416', group: 'body' },
+  s: { fill: '#d9c6b8', group: 'body' },
+  m: { fill: '#8a6f66', group: 'body' },
+  e: { fill: 'var(--eye, #ffb000)', group: 'eyes' },
+  k: { fill: '#151212', group: 'body' },
+  w: { fill: '#9a9898', group: 'body' },
+  c: { fill: '#3b3434', group: 'body' },
+  C: { fill: '#5a4f4f', group: 'body' },
+  n: { fill: 'var(--trim, #00e5ff)', group: 'trim' },
+  p: { fill: '#2a2626', group: 'legs' },
+  b: { fill: '#0f0d0d', group: 'legs' },
+  r: { fill: '#d9c6b8', group: 'hand' },
+};
+
+const width = 22;
+const height = grid.length;
+type Rect = { x: number; y: number; w: number; fill: string };
+const groups: Record<string, Rect[]> = {};
+
+grid.forEach((row, y) => {
+  if (row.length !== width) throw new Error(`Replicante row ${y} has ${row.length} chars`);
+  let x = 0;
+  while (x < width) {
+    const ch = row.charAt(x);
+    const entry = palette[ch];
+    if (!entry) {
+      x += 1;
+      continue;
+    }
+    let run = 1;
+    while (x + run < width && row.charAt(x + run) === ch) run += 1;
+    // Legs are split left/right so they can alternate when running.
+    const group = entry.group === 'legs' ? (x < 11 ? 'leg-l' : 'leg-r') : entry.group;
+    (groups[group] ??= []).push({ x, y, w: run, fill: entry.fill });
+    x += run;
+  }
+});
+
+const order = ['leg-l', 'leg-r', 'body', 'trim', 'hand', 'eyes'];
+---
+
+<div class:list={['replicante', className]} data-state={state} id={id} style={`--size:${size}px`}>
+  <svg
+    viewBox={`-6 -10 ${width + 12} ${height + 12}`}
+    shape-rendering="crispEdges"
+    role="img"
+    aria-label="Replicante, la mascota del webcast"
+  >
+    <g class="sprite">
+      {
+        order.map((name) => (
+          <g class={name}>
+            {(groups[name] ?? []).map((r) => (
+              <rect x={r.x} y={r.y} width={r.w} height="1" fill={r.fill} />
+            ))}
+          </g>
+        ))
+      }
+      <!-- Raised arm for the "wave" state -->
+      <g class="arm-raised">
+        <rect x="18" y="12" width="2" height="2" fill="#3b3434" />
+        <rect x="19" y="9" width="2" height="3" fill="#3b3434" />
+        <rect x="19" y="7" width="2" height="2" fill="#d9c6b8" />
+      </g>
+    </g>
+    <!-- Accessories shown per state -->
+    <g class="fx-check" fill="#30d158">
+      <rect x="7" y="-7" width="2" height="2" /><rect x="9" y="-5" width="2" height="2" />
+      <rect x="11" y="-7" width="2" height="2" /><rect x="13" y="-9" width="2" height="2" />
+    </g>
+    <g class="fx-cross" fill="#ff3b30">
+      <rect x="8" y="-9" width="2" height="2" /><rect x="12" y="-9" width="2" height="2" />
+      <rect x="10" y="-7" width="2" height="2" />
+      <rect x="8" y="-5" width="2" height="2" /><rect x="12" y="-5" width="2" height="2" />
+    </g>
+    <g class="fx-clock" fill="none" stroke="#00e5ff" stroke-width="0.6">
+      <circle cx="25" cy="8" r="3.5" />
+      <path class="clock-hand" d="M25 8 L25 5.5" />
+      <path d="M25 8 L26.8 8" />
+    </g>
+    <g class="fx-data" fill="#bf5af2">
+      <rect x="2" y="-8" width="1" height="1" /><rect x="6" y="-5" width="1" height="1" />
+      <rect x="15" y="-9" width="1" height="1" /><rect x="19" y="-6" width="1" height="1" />
+      <rect x="10" y="-3" width="1" height="1" />
+    </g>
+    <g class="fx-glow">
+      <rect x="3" y="31" width="16" height="1" fill="#00e5ff" opacity="0.6" />
+    </g>
+  </svg>
+</div>
+
+<style>
+  .replicante {
+    width: var(--size);
+    aspect-ratio: 34 / 43;
+    --eye: #ffb000;
+    --trim: #00e5ff;
+  }
+
+  svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    filter: drop-shadow(0 0 6px rgb(0 229 255 / 0.25));
+  }
+
+  .arm-raised,
+  .fx-check,
+  .fx-cross,
+  .fx-clock,
+  .fx-data,
+  .fx-glow {
+    display: none;
+  }
+
+  /* idle: breathing + blink + neon pulse */
+  .sprite {
+    animation: breathe 2.4s steps(2) infinite;
+  }
+
+  .eyes {
+    animation: blink 5s steps(1) infinite;
+  }
+
+  .trim {
+    animation: pulse 3s ease-in-out infinite;
+  }
+
+  @keyframes breathe {
+    50% {
+      transform: translateY(0.4px);
+    }
+  }
+
+  @keyframes blink {
+    0%,
+    96% {
+      opacity: 1;
+    }
+    97%,
+    100% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes pulse {
+    50% {
+      opacity: 0.5;
+    }
+  }
+
+  /* boot: eyes ignite */
+  [data-state='boot'] .eyes {
+    animation: ignite 1.8s steps(6) forwards;
+  }
+
+  @keyframes ignite {
+    0% {
+      opacity: 0;
+    }
+    40% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0;
+    }
+    100% {
+      opacity: 1;
+    }
+  }
+
+  /* run: legs alternate + bounce */
+  [data-state='run'] .sprite {
+    animation: bounce 0.4s steps(2) infinite;
+  }
+
+  [data-state='run'] .leg-l {
+    animation: stride 0.4s steps(1) infinite;
+  }
+
+  [data-state='run'] .leg-r {
+    animation: stride 0.4s steps(1) infinite reverse;
+  }
+
+  @keyframes bounce {
+    50% {
+      transform: translateY(-1px);
+    }
+  }
+
+  @keyframes stride {
+    0% {
+      transform: translateY(-1px);
+    }
+    50% {
+      transform: translateY(0);
+    }
+  }
+
+  /* waiting for approval: holographic clock */
+  [data-state='waiting'] .fx-clock {
+    display: inline;
+  }
+
+  .clock-hand {
+    transform-origin: 25px 8px;
+    animation: spin-hand 2s steps(8) infinite;
+  }
+
+  @keyframes spin-hand {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  /* deploy: float with underglow */
+  [data-state='deploy'] .sprite {
+    animation: float 1.2s ease-in-out infinite;
+  }
+
+  [data-state='deploy'] .fx-glow {
+    display: inline;
+  }
+
+  @keyframes float {
+    50% {
+      transform: translateY(-2px);
+    }
+  }
+
+  [data-state='success'] {
+    --trim: #30d158;
+  }
+
+  [data-state='success'] .fx-check {
+    display: inline;
+    animation: pop 0.6s steps(3);
+  }
+
+  @keyframes pop {
+    from {
+      transform: translateY(3px);
+      opacity: 0;
+    }
+  }
+
+  [data-state='failure'] {
+    --eye: #ff3b30;
+    --trim: #ff3b30;
+  }
+
+  [data-state='failure'] .fx-cross {
+    display: inline;
+  }
+
+  [data-state='failure'] svg {
+    animation: glitch 0.5s steps(2) infinite;
+  }
+
+  @keyframes glitch {
+    0% {
+      transform: translate(0);
+      filter: drop-shadow(-2px 0 0 #ff2e88) drop-shadow(2px 0 0 #00e5ff);
+    }
+    50% {
+      transform: translate(2px, -1px);
+      filter: none;
+    }
+  }
+
+  [data-state='thinking'] {
+    --eye: #bf5af2;
+    --trim: #bf5af2;
+  }
+
+  [data-state='thinking'] .fx-data {
+    display: inline;
+    animation: data 1.2s steps(4) infinite;
+  }
+
+  @keyframes data {
+    50% {
+      transform: translateY(2px);
+      opacity: 0.4;
+    }
+  }
+
+  [data-state='wave'] .hand {
+    display: none;
+  }
+
+  [data-state='wave'] .arm-raised {
+    display: inline;
+    transform-origin: 19px 13px;
+    animation: wave 0.5s steps(2) infinite;
+  }
+
+  @keyframes wave {
+    50% {
+      transform: rotate(12deg);
+    }
+  }
+
+  [data-state='shutdown'] .eyes {
+    animation: none;
+    opacity: 0.15;
+  }
+
+  [data-state='shutdown'] svg {
+    filter: grayscale(1) brightness(0.6);
+    transition: filter 2s steps(6);
+  }
+
+  /* dance: Konami easter egg */
+  [data-state='dance'] svg {
+    animation: dance 0.5s steps(2) infinite, neon-cycle 1.5s steps(3) infinite;
+  }
+
+  [data-state='dance'] .hand {
+    display: none;
+  }
+
+  [data-state='dance'] .arm-raised {
+    display: inline;
+    transform-origin: 19px 13px;
+    animation: wave 0.25s steps(2) infinite;
+  }
+
+  [data-state='dance'] .leg-l {
+    animation: stride 0.25s steps(1) infinite;
+  }
+
+  [data-state='dance'] .leg-r {
+    animation: stride 0.25s steps(1) infinite reverse;
+  }
+
+  [data-state='dance'] .fx-data {
+    display: inline;
+    animation: data 0.6s steps(4) infinite;
+  }
+
+  @keyframes dance {
+    0% {
+      transform: translateY(0) rotate(-8deg);
+    }
+    50% {
+      transform: translateY(-6px) rotate(8deg);
+    }
+  }
+
+  @keyframes neon-cycle {
+    0% {
+      filter: drop-shadow(0 0 8px #00e5ff);
+    }
+    33% {
+      filter: drop-shadow(0 0 8px #ff2e88);
+    }
+    66% {
+      filter: drop-shadow(0 0 8px #ffb000);
+    }
+  }
+</style>
+

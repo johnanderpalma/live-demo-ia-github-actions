@@ -1,0 +1,49 @@
+---
+import QRCode from 'qrcode';
+
+interface Props {
+  url: string;
+  size?: number;
+  label: string;
+}
+const { url, size = 420, label } = Astro.props;
+// Dark-on-light with error correction M: the most reliable option through a video-call screen share.
+const svg = await QRCode.toString(url, {
+  type: 'svg',
+  errorCorrectionLevel: 'M',
+  margin: 2,
+  color: { dark: '#201d1dff', light: '#fdfcfcff' },
+});
+---
+
+<figure class="qr" style={`--qr:${size}px`}>
+  <div class="code" role="img" aria-label={label} set:html={svg} />
+  <figcaption>{label}</figcaption>
+</figure>
+
+<style>
+  .qr {
+    margin: 0;
+    display: grid;
+    gap: 12px;
+    justify-items: center;
+  }
+
+  .code {
+    width: var(--qr);
+    height: var(--qr);
+    box-shadow: 0 0 0 6px var(--color-magenta), 0 0 40px rgb(255 46 136 / 0.4);
+  }
+
+  .code :global(svg) {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  figcaption {
+    font-size: 22px;
+    color: var(--color-dim);
+  }
+</style>
+

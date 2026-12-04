@@ -1,0 +1,50 @@
+<canvas class="rain" width="1920" height="1080" aria-hidden="true"></canvas>
+
+<script>
+  const canvas = document.querySelector<HTMLCanvasElement>('canvas.rain');
+  const context = canvas?.getContext('2d');
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  if (canvas && context) {
+    const colors = ['#00e5ff', '#ff2e88', '#9a9898'];
+    const drops = Array.from({ length: 140 }, () => ({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height,
+      length: 10 + Math.random() * 28,
+      speed: 4 + Math.random() * 8,
+      color: colors[Math.floor(Math.random() * colors.length)] ?? '#9a9898',
+    }));
+
+    let last = 0;
+    const frame = (time: number) => {
+      // ~30 fps is enough and kinder to video-call encoders.
+      if (time - last > 33) {
+        last = time;
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        const factor = document.documentElement.classList.contains('stream-safe') ? 0.35 : 1;
+        for (const drop of drops) {
+          context.strokeStyle = drop.color;
+          context.globalAlpha = 0.5;
+          context.beginPath();
+          context.moveTo(drop.x, drop.y);
+          context.lineTo(drop.x - 2, drop.y + drop.length);
+          context.stroke();
+          drop.y += drop.speed * factor;
+          drop.x -= 0.5 * factor;
+          if (drop.y > canvas.height) {
+            drop.y = -drop.length;
+            drop.x = Math.random() * canvas.width;
+          }
+        }
+      }
+      if (!reduced.matches && !document.hidden) requestAnimationFrame(frame);
+    };
+
+    const start = () => {
+      if (!reduced.matches && !document.hidden) requestAnimationFrame(frame);
+    };
+    document.addEventListener('visibilitychange', start);
+    start();
+  }
+</script>
+

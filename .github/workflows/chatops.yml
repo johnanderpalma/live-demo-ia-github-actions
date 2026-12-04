@@ -1,0 +1,66 @@
+name: chatops
+
+# Privileged commands in PR comments. Only users with write access (checked via the API,
+# not just author_association) can run them. The comment text is parsed in JS, never in a shell.
+on:
+  # Intentional: no PR code is checked out, the comment is parsed in JS (never in a shell)
+  # and authorization is enforced before acting.
+  issue_comment: # zizmor: ignore[dangerous-triggers]
+    types: [created]
+
+permissions:
+  contents: read
+
+jobs:
+  command:
+    name: run command
+    if: github.event.issue.pull_request && startsWith(github.event.comment.body, '/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: write
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Parse, authorize and dispatch
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { comment, issue } = context.payload;
+            const commands = {
+              '/e2e': { label: 'run-e2e', workflow: 'pr-extra-tests.yml', inputs: {} },
+            };
+            const text = comment.body.trim().split('\n')[0].toLowerCase().replace(/\s+/g, ' ');
+            const react = (content) =>
+              github.rest.reactions.createForIssueComment({ ...context.repo, comment_id: comment.id, content });
+
+            if (text === '/help') {
+              await github.rest.issues.createComment({ ...context.repo, issue_number: issue.number,
+                body: 'Comandos: `/e2e` (requiere permiso de escritura).' });
+              return;
+            }
+            const command = commands[text];
+            if (!command) return;
+
+            const { data } = await github.rest.repos.getCollaboratorPermissionLevel({ ...context.repo, username: comment.user.login });
+            if (!['admin', 'maintain', 'write'].includes(data.role_name ?? data.permission)) {
+              await react('-1');
+              await github.rest.issues.createComment({ ...context.repo, issue_number: issue.number,
+                body: `@${comment.user.login} 🔒 \`${text}\` requiere permiso de escritura en el repo.` });
+              return;
+            }
+
+            await react('eyes');
+            await github.rest.issues.addLabels({ ...context.repo, issue_number: issue.number, labels: [command.label] });
+
+            // GITHUB_TOKEN events do not start new runs, except workflow_dispatch: dispatch explicitly, always from main.
+            await github.rest.actions.createWorkflowDispatch({
+              ...context.repo,
+              workflow_id: command.workflow,
+              ref: context.payload.repository.default_branch,
+              inputs: { pr: String(issue.number), ...command.inputs },
+            });
+            await react('rocket');
+            core.summary.addRaw(`@${comment.user.login} → ${text} on #${issue.number}`).write();
+
+

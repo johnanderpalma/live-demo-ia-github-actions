@@ -1,0 +1,22 @@
+---
+const banner = String.raw`
+ █████   ██████ ████████ ██  ██████  ███    ██ ███████
+██   ██ ██         ██    ██ ██    ██ ████   ██ ██
+███████ ██         ██    ██ ██    ██ ██ ██  ██ ███████
+██   ██ ██         ██    ██ ██    ██ ██  ██ ██      ██
+██   ██  ██████    ██    ██  ██████  ██   ████ ███████`;
+---
+
+<pre class="ascii" aria-hidden="true">{banner}</pre>
+
+<style>
+  .ascii {
+    margin: 0;
+    font-size: 30px;
+    line-height: 1.05;
+    background: linear-gradient(90deg, var(--color-cyan), var(--color-magenta) 60%, var(--color-amber));
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 0 14px rgb(255 46 136 / 0.35));
+  }
+</style>

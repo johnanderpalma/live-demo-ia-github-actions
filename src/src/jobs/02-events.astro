@@ -1,0 +1,24 @@
+---
+import Slide from '../components/Slide.astro';
+import EventPlayground from '../components/EventPlayground.astro';
+import LiveWall from '../components/LiveWall.astro';
+---
+
+<Slide job="events" title="Todo es un evento" mascot="run">
+  <h2><span class="prompt">on:</span> cualquier cosa que pase en tu repo</h2>
+  <p class="lead">Push, PR, label, comentario, issue, botón manual… cada evento puede lanzar un workflow. Estos son los de <strong>este</strong> repo:</p>
+  <EventPlayground />
+  <Fragment slot="notes">
+    <p>Pulsa <code>issues</code> e <code>issue_comment</code>: son los que está disparando el público ahora mismo.</p>
+    <p>Recalca <code>workflow_call</code> (reutilizable) y <code>workflow_dispatch</code> (manual y desde otros workflows). Menciona <code>schedule</code> (cron) aunque aquí no se use.</p>
+  </Fragment>
+</Slide>
+
+<Slide job="events" title="Live Wall" mascot="idle">
+  <h2><span class="prompt">$</span> gh api <span class="dim">repos/…/issues/comments</span></h2>
+  <LiveWall />
+  <Fragment slot="notes">
+    <p>La web lee la API pública de GitHub: issues con label <code>webcast</code> y sus comentarios. Sin backend, sin base de datos, sin secretos.</p>
+    <p>Si la cuota anónima se agota, pega un token de solo lectura en el modo ponente. Ensayo: <code>?livewall=demo</code>.</p>
+  </Fragment>
+</Slide>

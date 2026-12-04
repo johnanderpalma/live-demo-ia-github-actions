@@ -1,0 +1,86 @@
+---
+import Slide from '../components/Slide.astro';
+import CodeStepper from '../components/CodeStepper.astro';
+import Terminal from '../components/Terminal.astro';
+import { snippet, join } from '../lib/snippet';
+import chatops from '../../../.github/workflows/chatops.yml?raw';
+import extraTests from '../../../.github/workflows/pr-extra-tests.yml?raw';
+
+const trigger = snippet(extraTests, 'on:', 9);
+const guard = join(
+  [snippet(chatops, 'const { data } = await github.rest.repos.getCollaboratorPermissionLevel', 7), snippet(chatops, '// GITHUB_TOKEN events do not start new runs', 7)],
+  '// …',
+);
+---
+
+<Slide job="pr" title="La PR como panel de control" mascot="idle">
+  <h2><span class="prompt">$</span> gh pr edit <span class="dim">--add-label</span> …</h2>
+  <div class="cards">
+    <div class="card" data-step="1">
+      <span class="trigger">🏷️ label <code>run-e2e</code></span>
+      <span class="arrow">→ pull_request · labeled</span>
+      <span class="wf">pr-extra-tests.yml</span>
+      <p>Playwright + Lighthouse solo cuando alguien lo pide. El CI normal sigue siendo rápido.</p>
+    </div>
+    <div class="card" data-step="2">
+      <span class="trigger">💬 <code>/e2e</code></span>
+      <span class="arrow">→ issue_comment</span>
+      <span class="wf">chatops.yml → workflow_dispatch</span>
+      <p>El mismo efecto desde un comentario, comprobando el permiso real de quien escribe.</p>
+    </div>
+    <div class="card" data-step="3">
+      <span class="trigger">💬 <code>/hola</code> · <code>/label</code> · <code>/vota</code></span>
+      <span class="arrow">→ issue_comment</span>
+      <span class="wf">audience-commands.yml</span>
+      <p>Comandos para cualquiera, limitados a una lista cerrada y a issues del webcast.</p>
+    </div>
+  </div>
+  <div class="small-code" data-step="1">
+    <CodeStepper code={trigger} lang="yaml" title="pr-extra-tests.yml" />
+  </div>
+  <Fragment slot="notes">
+    <p>Truco clave: los eventos creados con <code>GITHUB_TOKEN</code> no lanzan workflows… salvo <code>workflow_dispatch</code>. Por eso chatops despacha explícitamente.</p>
+  </Fragment>
+</Slide>
+
+<Slide job="pr" title="ChatOps seguro" mascot="run">
+  <h2><span class="prompt">/</span>e2e <span class="dim">· ¿quién eres y qué puedes hacer?</span></h2>
+  <div class="small-code">
+    <CodeStepper code={guard} lang="javascript" steps={['1-7', '9-15']} title=".github/workflows/chatops.yml (actions/github-script)" />
+  </div>
+  <ul class="checklist">
+    <li>El texto se parsea en JS, <strong>nunca</strong> se interpola en <code>run:</code></li>
+    <li data-step="1">Permiso real vía API, no solo <code>author_association</code></li>
+    <li data-step="2">Siempre se despacha desde <code>main</code>: corre el workflow revisado</li>
+    <li data-step="2">Forks: el código de la PR nunca se ejecuta con permisos de escritura</li>
+  </ul>
+  <Fragment slot="notes">
+    <p>Si alguien sin permiso escribe <code>/e2e</code>, recibe 👎 y un comentario.</p>
+  </Fragment>
+</Slide>
+
+<Slide job="pr" title="DEMO 2 · el voluntario" mascot="waiting">
+  <span class="demo-badge">● DEMO 2</span>
+  <h2><span class="prompt">$</span> whoami <span class="dim">→ voluntario (colaborador · Write)</span></h2>
+  <div class="cols">
+    <Terminal
+      title="labels y comentarios en demo/e2e"
+      lines={[
+        { kind: 'cmd', text: 'gh pr edit 7 --add-label run-e2e' },
+        { kind: 'ok', text: '✓ pr-extra-tests → playwright ✓ lighthouse ✓' },
+        { kind: 'cmd', text: 'gh pr comment 7 --body "/e2e"' },
+        { kind: 'ok', text: '✓ chatops 👀 🚀 → pr-extra-tests relanzado' },
+        { kind: 'cmd', text: 'gh workflow run cd-production.yml' },
+        { kind: 'wait', text: '◐ github-pages: esperando al ponente (el voluntario no puede aprobar)' },
+      ]}
+    />
+    <ol class="list">
+      <li data-step="1">El voluntario pone <code>run-e2e</code>: tests extra en su PR.</li>
+      <li data-step="2">Comenta <code>/e2e</code>: los relanza desde un comentario.</li>
+      <li data-step="3">Lanza producción… y se queda esperando <strong>mi</strong> aprobación.</li>
+    </ol>
+  </div>
+  <Fragment slot="notes">
+    <p>Antes: <code>./scripts/github-setup.ps1 -Volunteer &lt;login&gt;</code> (tiene que aceptar la invitación). Después: <code>-RemoveVolunteer</code>.</p>
+  </Fragment>
+</Slide>

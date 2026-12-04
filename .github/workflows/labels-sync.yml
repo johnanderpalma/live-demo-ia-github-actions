@@ -1,0 +1,56 @@
+name: labels-sync
+
+# Labels as code: .github/labels.yml is the source of truth (create/update, never delete).
+on:
+  push:
+    branches: [main]
+    paths: [.github/labels.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    name: sync labels
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/labels.yml
+          sparse-checkout-cone-mode: false
+
+      - name: Convert to JSON
+        id: labels
+        run: |
+          {
+            echo 'json<<EOF'
+            yq -o=json -I=0 '.' .github/labels.yml
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Create or update
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          LABELS: ${{ steps.labels.outputs.json }}
+        with:
+          script: |
+            const wanted = JSON.parse(process.env.LABELS);
+            const current = await github.paginate(github.rest.issues.listLabelsForRepo, context.repo);
+            for (const label of wanted) {
+              const params = { ...context.repo, name: label.name, color: label.color, description: label.description ?? '' };
+              const found = current.find((c) => c.name.toLowerCase() === label.name.toLowerCase());
+              if (!found) {
+                await github.rest.issues.createLabel(params);
+                core.info(`created ${label.name}`);
+              } else if (found.color !== label.color || (found.description ?? '') !== (label.description ?? '')) {
+                await github.rest.issues.updateLabel(params);
+                core.info(`updated ${label.name}`);
+              }
+            }

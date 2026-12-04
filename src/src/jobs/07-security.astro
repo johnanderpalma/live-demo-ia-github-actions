@@ -1,0 +1,46 @@
+---
+import Slide from '../components/Slide.astro';
+import CodeStepper from '../components/CodeStepper.astro';
+import { snippet } from '../lib/snippet';
+import cd from '../../../.github/workflows/cd-production.yml?raw';
+
+const pinned = snippet(cd, '- name: Deploy', 3, { shortSha: false });
+---
+
+<Slide job="security" title="Lo que nos enseñaron los ataques" mascot="failure">
+  <h2><span class="prompt">$</span> git log <span class="dim">--grep supply-chain</span></h2>
+  <ol class="timeline">
+    <li data-step="1"><time>mar 2025</time><strong>tj-actions/changed-files</strong> (CVE-2025-30066): reescriben los tags → secretos volcados en logs de miles de repos.</li>
+    <li data-step="2"><time>ago 2025</time>GitHub permite <strong>exigir SHA</strong> y <strong>bloquear acciones</strong> por política.</li>
+    <li data-step="3"><time>nov 2025</time><code>pull_request_target</code> usa siempre la rama por defecto.</li>
+    <li data-step="4"><time>feb 2026</time>Bots automatizados explotan <code>pull_request_target</code> + inyección por nombre de rama.</li>
+    <li data-step="5"><time>2 dic 2026</time><code>pull_request_target</code> <strong>bloqueado por defecto</strong> en repos públicos afectados.</li>
+  </ol>
+  <div class="small-code" data-step="1">
+    <CodeStepper code={pinned} lang="yaml" title="así fijamos TODAS las acciones" />
+  </div>
+  <Fragment slot="notes">
+    <p>Un tag se puede mover; un SHA no. Dependabot mantiene los SHA al día.</p>
+  </Fragment>
+</Slide>
+
+<Slide job="security" title="Test de empatía para workflows" mascot="idle">
+  <h2><span class="prompt">$</span> ./test-de-empatia <span class="dim">--repo este</span></h2>
+  <ul class="checklist">
+    <li data-step="1"><code>permissions</code> mínimos por job y token en <span class="ok">read</span> por defecto</li>
+    <li data-step="1">Acciones fijadas por SHA + Dependabot</li>
+    <li data-step="2">OIDC: 0 secretos para desplegar</li>
+    <li data-step="2">Entorno <code>github-pages</code> con aprobación</li>
+    <li data-step="3">Código de la PR sin credenciales: build ≠ deploy</li>
+    <li data-step="3">Nunca <code>{'${{ github.event.* }}'}</code> dentro de <code>run:</code></li>
+    <li data-step="4">ChatOps: permiso real vía API + allowlist</li>
+    <li data-step="4">Público: lista cerrada de comandos + interruptor</li>
+    <li data-step="5">IA: el agente propone, el humano aprueba</li>
+    <li data-step="5">actionlint + zizmor en cada PR</li>
+  </ul>
+  <Fragment slot="notes">
+    <p>Todo esto está aplicado en este repo: invita a leer los workflows.</p>
+  </Fragment>
+</Slide>
+
+

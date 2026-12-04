@@ -1,0 +1,74 @@
+name: iac-drift
+
+# Scheduled what-if: if someone changed Azure by hand, open (or update) an issue.
+on:
+  schedule:
+    - cron: '0 6 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iac-drift
+  cancel-in-progress: true
+
+jobs:
+  drift:
+    name: detect drift
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      issues: write
+    env:
+      AZURE_IDENTITY_NAME: ${{ vars.AZURE_IDENTITY_NAME }}
+      RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Azure login (OIDC, no secrets)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: What-if against main
+        id: whatif
+        run: |
+          set -euo pipefail
+          az bicep install
+          az deployment group what-if -g "$RESOURCE_GROUP" \
+            --template-file iac/main.bicep --parameters iac/main.bicepparam \
+            --no-pretty-print -o json > "$RUNNER_TEMP/whatif.json"
+          jq -r '[(.changes // [])[] | select(.changeType != "NoChange" and .changeType != "Ignore")]
+                 | map("- **\(.changeType)** `\(.resourceId | split("/") | .[-2:] | join("/"))`") | join("\n")' \
+            "$RUNNER_TEMP/whatif.json" > "$RUNNER_TEMP/drift.md"
+          if [ -s "$RUNNER_TEMP/drift.md" ]; then echo "drift=true" >> "$GITHUB_OUTPUT"; else echo "drift=false" >> "$GITHUB_OUTPUT"; fi
+          cat "$RUNNER_TEMP/drift.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Open, update or close the drift issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DRIFT: ${{ steps.whatif.outputs.drift }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          existing=$(gh issue list --label drift --state open --json number --jq '.[0].number // empty')
+          if [ "$DRIFT" = "true" ]; then
+            { echo "Azure ya no coincide con \`iac/\` en \`main\`:"; echo; cat "$RUNNER_TEMP/drift.md"; echo; echo "[Run]($RUN_URL)"; } > "$RUNNER_TEMP/body.md"
+            if [ -n "$existing" ]; then
+              gh issue comment "$existing" --body-file "$RUNNER_TEMP/body.md"
+            else
+              gh issue create --title "🌀 Drift detectado en la infraestructura" --label drift --body-file "$RUNNER_TEMP/body.md"
+            fi
+          elif [ -n "$existing" ]; then
+            gh issue close "$existing" --comment "✅ Sin drift en [este run]($RUN_URL)."
+          fi
+

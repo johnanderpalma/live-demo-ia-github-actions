@@ -1,0 +1,157 @@
+name: pr-extra-tests
+
+# Label `run-e2e` (or `/e2e` via chatops) -> Playwright + Lighthouse on top of the normal CI.
+on:
+  pull_request:
+    types: [labeled, synchronize]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number
+        type: number
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.event.pull_request.number || inputs.pr }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    name: decide
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      pull-requests: read
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+      pr: ${{ steps.decide.outputs.pr }}
+      sha: ${{ steps.decide.outputs.sha }}
+    steps:
+      - name: Is the run-e2e label present?
+        id: decide
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          INPUT_PR: ${{ inputs.pr }}
+        with:
+          script: |
+            const LABEL = 'run-e2e';
+            let pr = context.payload.pull_request;
+            let run = false;
+            if (context.eventName === 'workflow_dispatch') {
+              pr = (await github.rest.pulls.get({ ...context.repo, pull_number: Number(process.env.INPUT_PR) })).data;
+              run = true;
+            } else if (context.payload.action === 'labeled') {
+              run = context.payload.label?.name === LABEL;
+            } else {
+              run = pr.labels.some((l) => l.name === LABEL);
+            }
+            core.setOutput('run', String(run));
+            core.setOutput('pr', String(pr.number));
+            core.setOutput('sha', pr.head.sha);
+
+  build:
+    name: build
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
+    uses: ./.github/workflows/_build-site.yml
+    with:
+      ref: ${{ needs.plan.outputs.sha }}
+      environment-label: ci
+      pr-number: ${{ needs.plan.outputs.pr }}
+
+  e2e:
+    name: playwright + lighthouse
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: src
+    steps:
+      - name: Checkout PR
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: src/package-lock.json
+
+      - name: Download site
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.build.outputs.artifact }}
+          path: src/dist
+
+      - name: Install
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Playwright
+        run: npm run test:e2e
+
+      - name: Lighthouse CI
+        run: npm run lighthouse
+
+      - name: Summary
+        if: always()
+        env:
+          OUTCOME: ${{ job.status }}
+        run: |
+          {
+            echo "## 🧪 Tests extra"
+            echo "- Playwright (navegación, accesibilidad básica, Live Wall demo)"
+            echo "- Lighthouse CI (presupuestos en \`src/lighthouserc.json\`)"
+            echo "- Resultado: **$OUTCOME**"
+          } | tee "$RUNNER_TEMP/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          cp "$RUNNER_TEMP/summary.md" summary.md
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-reports
+          path: |
+            src/playwright-report
+            src/.lighthouseci
+            src/summary.md
+          retention-days: 3
+          if-no-files-found: ignore
+
+  report:
+    name: report on PR
+    needs: [plan, e2e]
+    if: always() && needs.plan.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    # Write access lives in a job that never executes PR code.
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Comment result
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          PR: ${{ needs.plan.outputs.pr }}
+          RESULT: ${{ needs.e2e.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        with:
+          script: |
+            const ok = process.env.RESULT === 'success';
+            const marker = '<!-- e2e -->';
+            const body = `${marker}\n### ${ok ? '✅' : '❌'} Tests extra (Playwright + Lighthouse): **${process.env.RESULT}**\n[Ver run y reports](${process.env.RUN_URL})`;
+            const issue_number = Number(process.env.PR);
+            const comments = await github.paginate(github.rest.issues.listComments, { ...context.repo, issue_number });
+            const existing = comments.find((c) => c.body?.startsWith(marker));
+            if (existing) await github.rest.issues.updateComment({ ...context.repo, comment_id: existing.id, body });
+            else await github.rest.issues.createComment({ ...context.repo, issue_number, body });
+

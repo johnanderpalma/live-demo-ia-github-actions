@@ -1,0 +1,29 @@
+name: "🎤 Pregunta para el webcast"
+description: Haz una pregunta o cuéntanos qué te gustaría automatizar. Un workflow la clasificará en directo.
+title: "[webcast] "
+labels: [webcast, question]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Solo necesitas tu cuenta de GitHub. Después puedes comentar `/hola` o `/label <tema>`
+        (oidc, iac, cicd, chatops, ia, seguridad) y verlo aparecer en la presentación.
+  - type: textarea
+    id: question
+    attributes:
+      label: Tu pregunta o idea
+      placeholder: "¿Cómo evito guardar secretos en GitHub para desplegar?"
+    validations:
+      required: true
+  - type: dropdown
+    id: topic
+    attributes:
+      label: Tema (opcional)
+      options:
+        - OIDC e identidades
+        - Infraestructura como código
+        - CI/CD
+        - Labels y ChatOps
+        - IA y GitHub Actions
+        - Seguridad
+        - Otro

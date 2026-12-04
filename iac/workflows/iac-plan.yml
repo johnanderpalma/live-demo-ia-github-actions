@@ -1,0 +1,84 @@
+name: iac-plan
+
+# PR that touches iac/ -> OIDC login -> what-if -> a single, updated comment on the PR.
+on:
+  pull_request:
+    paths:
+      - iac/**
+      - .github/workflows/iac-plan.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iac-plan-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  what-if:
+    name: what-if
+    # Forks never get an OIDC token for this repo.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write
+    env:
+      AZURE_IDENTITY_NAME: ${{ vars.AZURE_IDENTITY_NAME }}
+      RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Azure login (OIDC, no secrets)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: What-if
+        run: |
+          set -euo pipefail
+          az bicep install
+          az deployment group what-if -g "$RESOURCE_GROUP" \
+            --template-file iac/main.bicep --parameters iac/main.bicepparam \
+            --no-pretty-print -o json > "$RUNNER_TEMP/whatif.json"
+
+      - name: Render summary
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          jq -r --arg sha "${HEAD_SHA:0:7}" --arg run "$RUN_URL" '
+            def icon: {"Create":"🟢","Delete":"🔴","Modify":"🟡","Deploy":"🔵","NoChange":"⚪","Ignore":"⚫","Unsupported":"🟣"}[.] // "❔";
+            [(.changes // [])[] | select(.changeType != "Ignore")] as $c
+            | "<!-- iac-plan -->\n## 🛰️ What-if de `iac/` · `\($sha)`\n\n"
+              + "| | Cambio | Recurso |\n|---|---|---|\n"
+              + ([$c[] | "| \(.changeType | icon) | \(.changeType) | `\(.resourceId | split("/") | .[-2:] | join("/"))` |"] | join("\n"))
+              + "\n\n**Resumen:** "
+              + ([$c | group_by(.changeType)[] | "\(.[0].changeType): \(length)"] | join(" · "))
+              + "\n\n> Al hacer merge, `iac-deploy` aplicará estos cambios como *deployment stack* tras la aprobación del entorno `infra`. [Run](\($run))"
+          ' "$RUNNER_TEMP/whatif.json" > "$RUNNER_TEMP/comment.md"
+          cat "$RUNNER_TEMP/comment.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upsert PR comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.body | startswith("<!-- iac-plan -->")) | .id' | head -n1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -F "body=@$RUNNER_TEMP/comment.md" > /dev/null
+          else
+            gh api -X POST "repos/$REPO/issues/$PR/comments" -F "body=@$RUNNER_TEMP/comment.md" > /dev/null
+          fi
+

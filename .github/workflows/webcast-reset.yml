@@ -1,0 +1,67 @@
+name: webcast-reset
+
+# prepare: create the poll issue (run it right before going live).
+# cleanup: close the audience issues (run it right after).
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: prepare or cleanup
+        type: choice
+        options: [prepare, cleanup]
+        default: prepare
+
+permissions:
+  contents: read
+
+concurrency:
+  group: webcast-reset
+  cancel-in-progress: false
+
+jobs:
+  github:
+    name: issues
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Prepare or clean up
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          MODE: ${{ inputs.mode }}
+        with:
+          script: |
+            const poll = {
+              title: '📊 Encuesta: ¿Qué automatizarás primero el lunes?',
+              body: [
+                'Comenta en esta issue con tu voto (un voto por persona, cuenta el último):',
+                '',
+                '- `/vota a` → Tests bajo demanda con labels',
+                '- `/vota b` → ChatOps en las PR',
+                '- `/vota c` → IA que me ayuda a escribir los workflows',
+                '',
+                'Los resultados salen en directo en la presentación. 🌧️',
+              ].join('\n'),
+            };
+            if (process.env.MODE === 'prepare') {
+              const open = await github.paginate(github.rest.issues.listForRepo, { ...context.repo, state: 'open', labels: 'poll' });
+              if (open.length === 0) {
+                const { data } = await github.rest.issues.create({ ...context.repo, ...poll, labels: ['poll', 'webcast'] });
+                core.summary.addRaw(`Poll issue: #${data.number}\n`);
+              }
+              core.summary.addRaw('Recuerda: `gh variable set AUDIENCE_ENABLED --body true`.\n').write();
+              return;
+            }
+            for (const label of ['webcast', 'poll']) {
+              const issues = await github.paginate(github.rest.issues.listForRepo, { ...context.repo, state: 'open', labels: label });
+              for (const issue of issues.filter((i) => !i.pull_request)) {
+                await github.rest.issues.update({ ...context.repo, issue_number: issue.number, state: 'closed', state_reason: 'completed' });
+              }
+            }
+            core.summary.addRaw([
+              '## 🧹 Limpieza hecha',
+              '- Issues del público cerradas.',
+              '- Desactiva la participación: `gh variable set AUDIENCE_ENABLED --body false`.',
+              '- Retira al voluntario: `./scripts/github-setup.ps1 -RemoveVolunteer <login>`.',
+            ].join('\n')).write();

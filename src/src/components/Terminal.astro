@@ -1,0 +1,118 @@
+---
+export interface TermLine {
+  kind: 'cmd' | 'out' | 'ok' | 'wait' | 'err' | 'dim';
+  text: string;
+}
+interface Props {
+  lines: TermLine[];
+  title?: string;
+}
+const { lines, title = 'zsh — replicante@actions' } = Astro.props;
+let delay = 0;
+const timed = lines.map((line) => {
+  const d = delay;
+  delay += line.kind === 'cmd' ? Math.min(1.6, 0.3 + line.text.length * 0.03) + 0.2 : 0.25;
+  return { ...line, delay: d };
+});
+---
+
+<div class="terminal" role="img" aria-label={lines.map((l) => l.text).join('. ')}>
+  <div class="bar"><span></span><span></span><span></span><em>{title}</em></div>
+  <pre>{timed.map((line) => <span class={`t-${line.kind}`} style={`--d:${line.delay}s;--n:${line.text.length + 2}`}>{line.kind === 'cmd' ? <b>$ </b> : null}{line.text}</span>)}</pre>
+</div>
+
+<style>
+  .terminal {
+    border: 2px solid var(--color-line);
+    background: var(--color-ink-deep);
+    font-size: 24px;
+  }
+
+  .bar {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 10px 16px;
+    border-bottom: 2px solid var(--color-line);
+    color: var(--color-mute);
+    font-size: 18px;
+  }
+
+  .bar span {
+    width: 14px;
+    height: 14px;
+    background: var(--color-line);
+  }
+
+  .bar em {
+    font-style: normal;
+    margin-left: 12px;
+  }
+
+  pre {
+    margin: 0;
+    padding: 20px 24px;
+    white-space: pre;
+    overflow: hidden;
+    font: inherit;
+    line-height: 1.6;
+  }
+
+  pre > span {
+    display: block;
+    overflow: hidden;
+    vertical-align: top;
+    opacity: 0;
+  }
+
+  pre > span:not(.t-cmd) {
+    white-space: pre-wrap;
+  }
+
+  b {
+    color: var(--color-magenta);
+  }
+
+  .t-out {
+    color: var(--color-paper);
+  }
+  .t-dim {
+    color: var(--color-mute);
+  }
+  .t-ok {
+    color: var(--color-ok);
+  }
+  .t-wait {
+    color: var(--color-wait);
+  }
+  .t-err {
+    color: var(--color-fail);
+  }
+
+  :global(.slide.active) pre > span {
+    animation: appear 0.01s var(--d) forwards;
+  }
+
+  :global(.slide.active) pre > .t-cmd {
+    width: 0;
+    animation:
+      appear 0.01s var(--d) forwards,
+      type 0.9s var(--d) steps(var(--n)) forwards;
+  }
+
+  @keyframes appear {
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes type {
+    to {
+      width: calc(var(--n) * 1ch);
+    }
+  }
+</style>
+
+
+
+

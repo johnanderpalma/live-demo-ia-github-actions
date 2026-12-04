@@ -1,0 +1,21 @@
+---
+interface Props {
+  job: string;
+  title: string;
+  mascot?: string;
+  class?: string;
+}
+const { job, title, mascot = 'idle', class: className } = Astro.props;
+---
+
+<section
+  class:list={['slide', className]}
+  data-job={job}
+  data-title={title}
+  data-mascot={mascot}
+  aria-roledescription="diapositiva"
+  aria-label={title}
+>
+  <slot />
+  <aside class="notes" hidden><slot name="notes" /></aside>
+</section>

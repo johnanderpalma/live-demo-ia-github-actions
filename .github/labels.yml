@@ -1,0 +1,16 @@
+# Labels as code, synced by .github/workflows/labels-sync.yml
+- { name: run-e2e, color: "0a84ff", description: "Lanza Playwright + Lighthouse sobre esta PR" }
+- { name: webcast, color: "ff2e88", description: "Issue abierta durante el webcast" }
+- { name: question, color: "d876e3", description: "Pregunta" }
+- { name: bug, color: "ff3b30", description: "Algo no funciona" }
+- { name: enhancement, color: "30d158", description: "Nueva idea o mejora" }
+- { name: poll, color: "ffb000", description: "Encuesta en directo (/vota a|b|c)" }
+- { name: needs-triage, color: "9a9898", description: "Las reglas no supieron clasificarla" }
+- { name: dependencies, color: "0366d6", description: "Actualizaciones de Dependabot" }
+- { name: "triage:rules", color: "00e5ff", description: "Clasificada por issue-triage.yml (reglas)" }
+- { name: "tema:oidc", color: "1d2b3a", description: "OIDC e identidades" }
+- { name: "tema:iac", color: "1d2b3a", description: "Infraestructura como código" }
+- { name: "tema:cicd", color: "1d2b3a", description: "CI/CD" }
+- { name: "tema:chatops", color: "1d2b3a", description: "Labels, comentarios y ChatOps" }
+- { name: "tema:ia", color: "1d2b3a", description: "IA aplicada a GitHub Actions" }
+- { name: "tema:seguridad", color: "1d2b3a", description: "Seguridad de workflows" }

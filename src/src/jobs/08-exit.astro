@@ -1,0 +1,39 @@
+---
+import Slide from '../components/Slide.astro';
+import LiveWall from '../components/LiveWall.astro';
+import Terminal from '../components/Terminal.astro';
+import QrCode from '../components/QrCode.astro';
+import { repoUrl } from '../data/webcast';
+---
+
+<Slide job="exit" title="Resultados" mascot="success">
+  <h2><span class="prompt">$</span> gh issue view <span class="dim">📊 Encuesta</span></h2>
+  <LiveWall mode="poll" />
+  <Fragment slot="notes">
+    <p>Lee el ganador y abre preguntas.</p>
+  </Fragment>
+</Slide>
+
+<Slide job="exit" title="exit 0" mascot="shutdown">
+  <h2><span class="prompt">$</span> exit 0</h2>
+  <div class="cols wide-left">
+    <Terminal
+      title="replicante@deck — fin"
+      lines={[
+        { kind: 'ok', text: '✓ despliegue a GitHub Pages con OIDC' },
+        { kind: 'ok', text: '✓ CI/CD con aprobación por entorno' },
+        { kind: 'ok', text: '✓ labels, comentarios e issues como disparadores' },
+        { kind: 'ok', text: '✓ una presentación hecha por un agente de IA' },
+        { kind: 'cmd', text: 'gh workflow run webcast-reset.yml -f mode=cleanup' },
+        { kind: 'dim', text: 'El repo se queda; la lluvia, también. 🌧️' },
+      ]}
+    />
+    <QrCode url={repoUrl} size={340} label="El repo: todos los workflows" />
+  </div>
+  <p class="lead">¿Preguntas? Abre una issue: el triage sigue funcionando. 🌧️</p>
+  <Fragment slot="notes">
+    <p>Después: <code>webcast-reset</code> (cleanup), <code>AUDIENCE_ENABLED=false</code> y retirar al voluntario.</p>
+  </Fragment>
+</Slide>
+
+

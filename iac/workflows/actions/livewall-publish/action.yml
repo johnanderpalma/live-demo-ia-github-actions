@@ -1,0 +1,68 @@
+name: Publish Live Wall event
+description: >-
+  Appends one JSON line to the public Live Wall append blob using the logged-in OIDC session
+  (Storage Blob Data Contributor). Only minimal, validated data is written.
+inputs:
+  resource-group:
+    description: Resource group that contains the Live Wall storage account.
+    required: true
+  type:
+    description: Event type (issue, hello, label, vote, triage, outside, reset).
+    required: true
+  login:
+    description: GitHub login of the participant.
+    required: true
+  value:
+    description: Optional short value (label, vote option...).
+    required: false
+    default: ''
+  number:
+    description: Optional issue number.
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Append event
+      shell: bash
+      env:
+        RESOURCE_GROUP: ${{ inputs.resource-group }}
+        EVENT_TYPE: ${{ inputs.type }}
+        LOGIN: ${{ inputs.login }}
+        EVENT_VALUE: ${{ inputs.value }}
+        ISSUE_NUMBER: ${{ inputs.number }}
+      run: |
+        set -euo pipefail
+        [[ "$EVENT_TYPE" =~ ^(issue|hello|label|vote|triage|outside|reset)$ ]] || { echo "::error::invalid type"; exit 1; }
+        [[ "$LOGIN" =~ ^[A-Za-z0-9][A-Za-z0-9-]{0,38}$ ]] || { echo "::error::invalid login"; exit 1; }
+        [[ -z "$ISSUE_NUMBER" || "$ISSUE_NUMBER" =~ ^[0-9]{1,7}$ ]] || { echo "::error::invalid number"; exit 1; }
+        [[ "$EVENT_VALUE" =~ ^[A-Za-z0-9:,._-]{0,60}$ ]] || { echo "::error::invalid value"; exit 1; }
+
+        account=$(az resource list -g "$RESOURCE_GROUP" --resource-type Microsoft.Storage/storageAccounts \
+          --tag workload=live-demo --query '[0].name' -o tsv)
+        [ -n "$account" ] || { echo "::warning::Live Wall storage not found; skipping."; exit 0; }
+        token=$(az account get-access-token --resource https://storage.azure.com/ --query accessToken -o tsv)
+        echo "::add-mask::$token"
+        url="https://${account}.blob.core.windows.net/livewall/events.ndjson"
+
+        jq -cn --arg t "$(date -u +%FT%TZ)" --arg type "$EVENT_TYPE" --arg user "$LOGIN" \
+          --arg value "$EVENT_VALUE" --arg n "$ISSUE_NUMBER" \
+          '{v:1,t:$t,type:$type,user:$user}
+           + (if $value != "" then {value:$value} else {} end)
+           + (if $n != "" then {n:($n|tonumber)} else {} end)' > "$RUNNER_TEMP/line.ndjson"
+
+        storage() {
+          curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" \
+            -H "x-ms-version: 2023-11-03" -H "x-ms-date: $(date -u '+%a, %d %b %Y %H:%M:%S GMT')" "$@"
+        }
+        append() { storage -X PUT --data-binary "@$RUNNER_TEMP/line.ndjson" "$url?comp=appendblock"; }
+
+        code=$(append)
+        if [ "$code" = "404" ]; then
+          storage -X PUT -H "x-ms-blob-type: AppendBlob" -H "x-ms-blob-content-type: application/x-ndjson" \
+            -H "x-ms-blob-cache-control: no-cache" -H "If-None-Match: *" -H "Content-Length: 0" "$url" > /dev/null
+          code=$(append)
+        fi
+        [ "$code" = "201" ] || { echo "::error::Live Wall append failed (HTTP $code)"; exit 1; }
+        echo "Published $EVENT_TYPE by @$LOGIN"
+

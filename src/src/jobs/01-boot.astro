@@ -1,0 +1,75 @@
+---
+import Slide from '../components/Slide.astro';
+import AsciiBanner from '../components/AsciiBanner.astro';
+import Terminal from '../components/Terminal.astro';
+import QrCode from '../components/QrCode.astro';
+import { webcast, build, issueFormUrl } from '../data/webcast';
+const speaker = webcast.speakers[0];
+---
+
+<Slide job="boot" title="Portada" mascot="boot" class="cover">
+  <p class="kicker">Webcast · 30 min · 100 % demo en vivo</p>
+  <AsciiBanner />
+  <h1>
+    <span class="magenta">$</span> <span class="ai">IA</span> + GitHub Actions
+  </h1>
+  <p class="lead">{webcast.subtitle}: eventos, despliegues, labels, comentarios, issues… y una presentación hecha por un agente de IA.</p>
+  <div class="cols wide-left">
+    <Terminal
+      title="replicante@deck — esta presentación es la demo"
+      lines={[
+        { kind: 'cmd', text: `gh run view ${build.runNumber} --json environment,headSha` },
+        { kind: 'out', text: `environment: ${build.environment}` },
+        { kind: 'out', text: `headSha:     ${build.sha}` },
+        { kind: 'ok', text: '✓ publicada en GitHub Pages con OIDC, sin secretos' },
+      ]}
+    />
+    <div class="speaker-box box" data-title="ponente">
+      <p><strong>{speaker?.name}</strong></p>
+      {speaker?.role && <p class="dim">{speaker.role}</p>}
+      <p class="cyan">@{speaker?.github}</p>
+      <p class="dim">{webcast.date}</p>
+    </div>
+  </div>
+  <Fragment slot="notes">
+    <p>Bienvenida. Mensaje clave: <strong>todo lo que vais a ver se ejecuta en este repo</strong>; la barra inferior dice qué run desplegó esta versión.</p>
+    <p>Anticipa el final: "esta presentación la ha construido un agente de IA, y os enseñaré cómo".</p>
+  </Fragment>
+</Slide>
+
+<Slide job="boot" title="Participa" mascot="wave">
+  <h2><span class="prompt">$</span> gh issue create <span class="dim">--template webcast-question</span></h2>
+  <div class="cols wide-left">
+    <div>
+      <ol class="list">
+        <li>Escanea el QR y <strong>abre una issue</strong> con tu pregunta.</li>
+        <li>Comenta <code class="amber">/hola</code> en tu issue.</li>
+        <li>Prueba <code class="amber">/label oidc</code> · <code class="amber">cicd</code> · <code class="amber">chatops</code> · <code class="amber">ia</code> · <code class="amber">seguridad</code></li>
+        <li>Mira cómo un <span class="cyan">workflow</span> la clasifica en directo.</li>
+      </ol>
+      <p class="box" data-title="requisito">Solo necesitas tu <strong class="cyan">cuenta de GitHub</strong>. Sin permisos especiales.</p>
+    </div>
+    <QrCode url={issueFormUrl} label="Abre tu issue (enlace también en el chat)" />
+  </div>
+  <Fragment slot="notes">
+    <p>Pega en el chat del webcast:</p>
+    <pre>{`🎤 Abre tu issue para la demo: ${issueFormUrl}`}</pre>
+    <p>Mientras abren issues, sigue hablando: el triage ocurre solo.</p>
+  </Fragment>
+</Slide>
+
+<style>
+  .cover h1 {
+    font-size: 72px;
+    line-height: 1.1;
+  }
+
+  .speaker-box {
+    display: grid;
+    gap: 6px;
+  }
+
+  code {
+    font-family: inherit;
+  }
+</style>

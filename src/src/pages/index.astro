@@ -1,0 +1,234 @@
+---
+import Deck from '../layouts/Deck.astro';
+import Replicante from '../components/Replicante.astro';
+import NeonRain from '../components/NeonRain.astro';
+import { jobs } from '../data/pipeline';
+import { build } from '../data/webcast';
+import Boot from '../jobs/01-boot.astro';
+import Events from '../jobs/02-events.astro';
+import Cicd from '../jobs/03-cicd.astro';
+import PrControl from '../jobs/04-pr.astro';
+import Triage from '../jobs/05-triage.astro';
+import MakingOf from '../jobs/06-making-of.astro';
+import Security from '../jobs/07-security.astro';
+import Exit from '../jobs/08-exit.astro';
+---
+
+<Deck>
+  <div class="viewport">
+    <main class="stage" aria-label="Presentación">
+      <NeonRain />
+
+      <nav class="pipeline-bar" aria-label="Pipeline de la charla">
+        {
+          jobs.map((job, i) => (
+            <>
+              {i > 0 && <span class="edge" aria-hidden="true" />}
+              <button
+                type="button"
+                class="node"
+                data-job={job.id}
+                data-name={job.name}
+                data-title={job.title}
+                data-minutes={job.minutes}
+                data-state="queued"
+                title={`${job.title} (min ${job.minutes})`}
+              >
+                <span class="icon" aria-hidden="true" />
+                {job.name}
+              </button>
+            </>
+          ))
+        }
+      </nav>
+
+      <div class="slides">
+        <Boot />
+        <Events />
+        <Cicd />
+        <PrControl />
+        <Triage />
+        <MakingOf />
+        <Security />
+        <Exit />
+      </div>
+
+      <div class="replicante-dock" aria-live="off">
+        <Replicante state="boot" size={140} />
+      </div>
+
+      <section class="overview" aria-hidden="true" aria-label="Vista general">
+        <h2>$ gh run view --log <span class="prompt">·</span> vista general</h2>
+        <div class="overview-grid"></div>
+      </section>
+
+      <aside class="help" hidden>
+        <strong>Atajos</strong>
+        <ul>
+          <li>→ / espacio / PageDown: siguiente</li>
+          <li>← / PageUp: anterior</li>
+          <li>O: vista general · F: pantalla completa</li>
+          <li>S: modo ponente · M: modo streaming (menos efectos)</li>
+          <li>?livewall=demo: Live Wall simulado</li>
+        </ul>
+      </aside>
+
+      <footer class="statusline">
+        <span class="env" data-env={build.environment}>{build.environment}</span>
+        <span>
+          {build.ref}@{build.sha}
+        </span>
+        <span class="sep">│</span>
+        <a href={build.runUrl} tabindex="-1">run #{build.runNumber}</a>
+        {build.prNumber && <span>PR #{build.prNumber}</span>}
+        <span class="sep">│</span>
+        <span id="status-job">job: boot</span>
+        <span class="grow"></span>
+        <span id="status-people">👥 0</span>
+        <span id="status-slide">1/1</span>
+        <span id="status-clock">--:--</span>
+      </footer>
+
+      <div class="konami-toast" role="status" hidden>↑↑↓↓←→←→BA · <strong>cheat mode</strong>: todos los checks en verde 🌧️</div>
+
+      <div class="scanlines" aria-hidden="true"></div>
+    </main>
+  </div>
+
+  <div class="speaker" aria-label="Vista del ponente">
+    <div>
+      <p id="sp-title"></p>
+      <div id="sp-notes" class="notes-body"></div>
+    </div>
+    <div>
+      <div class="clock" id="sp-elapsed">00:00</div>
+      <p id="sp-block"></p>
+      <p>Siguiente: <strong id="sp-next"></strong></p>
+      <p>
+        <button type="button" data-speaker-nav="prev">← anterior</button>
+        <button type="button" data-speaker-nav="next">siguiente →</button>
+      </p>
+      <form class="token-form" data-token-form>
+        <label for="lw-token">Live Wall · token de GitHub opcional (solo lectura, se guarda solo en este navegador)</label>
+        <input id="lw-token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…" />
+        <button type="submit">guardar</button>
+        <button type="button" data-token-clear>borrar</button>
+        <output data-token-state></output>
+      </form>
+    </div>
+  </div>
+</Deck>
+
+<style>
+  .replicante-dock {
+    position: absolute;
+    right: 20px;
+    bottom: calc(var(--status-h) + 16px);
+    z-index: 18;
+    pointer-events: none;
+  }
+
+  .konami-toast {
+    position: absolute;
+    top: 110px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 45;
+    padding: 18px 32px;
+    font-size: 30px;
+    white-space: nowrap;
+    background: var(--color-ink-deep);
+    color: var(--color-amber);
+    border: 3px solid var(--color-magenta);
+    box-shadow: 0 0 40px rgb(255 46 136 / 0.5);
+    animation: toast-in 0.4s steps(4);
+  }
+
+  @keyframes toast-in {
+    from {
+      transform: translate(-50%, -20px);
+      opacity: 0;
+    }
+  }
+
+  .help {
+    position: absolute;
+    left: 120px;
+    bottom: calc(var(--status-h) + 24px);
+    z-index: 40;
+    background: var(--color-ink-deep);
+    border: 2px solid var(--color-amber);
+    padding: 20px 28px;
+    font-size: 22px;
+  }
+
+  .help ul {
+    margin: 8px 0 0;
+    padding-left: 1.2em;
+  }
+
+  .statusline a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .token-form {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 8px;
+    margin-top: 24px;
+    font-size: 18px;
+  }
+
+  .token-form label,
+  .token-form output {
+    grid-column: 1 / -1;
+    color: var(--color-dim);
+  }
+
+  .token-form input {
+    font: inherit;
+    padding: 8px;
+    background: var(--color-ink-deep);
+    color: var(--color-paper);
+    border: 2px solid var(--color-line);
+  }
+
+  .speaker button {
+    font: inherit;
+    padding: 8px 16px;
+    background: var(--color-panel);
+    color: var(--color-paper);
+    border: 2px solid var(--color-line);
+    cursor: pointer;
+  }
+</style>
+
+<script>
+  import '../scripts/deck';
+  import { TOKEN_KEY } from '../scripts/livewall';
+
+  const form = document.querySelector<HTMLFormElement>('[data-token-form]');
+  const state = form?.querySelector<HTMLOutputElement>('[data-token-state]');
+  const show = () => {
+    if (state) state.value = localStorage.getItem(TOKEN_KEY) ? '● token guardado (se usa en la siguiente consulta)' : '○ sin token: 60 peticiones/hora por IP';
+  };
+  form?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const input = form.querySelector<HTMLInputElement>('input');
+    const value = input?.value.trim() ?? '';
+    if (value) localStorage.setItem(TOKEN_KEY, value);
+    if (input) input.value = '';
+    show();
+  });
+  form?.querySelector('[data-token-clear]')?.addEventListener('click', () => {
+    localStorage.removeItem(TOKEN_KEY);
+    show();
+  });
+  show();
+</script>
+
+
+
+
+

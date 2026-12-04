@@ -1,0 +1,59 @@
+name: audience-commands
+
+# Commands anyone can type in a webcast ISSUE during the live demo:
+#   /hola            Replicante says hi
+#   /label <tema>    adds `tema:<tema>` to YOUR issue (only labels that exist)
+#   /vota a|b|c      votes in the live poll issue (counted by the deck from the public API)
+# Nobody needs repo permissions: the workflow acts on their behalf, within an allowlist.
+on:
+  # Intentional: no code is checked out, the comment is parsed in JS (never in a shell)
+  # and only allowlisted, low-impact actions are performed.
+  issue_comment: # zizmor: ignore[dangerous-triggers]
+    types: [created]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: audience-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  command:
+    name: run audience command
+    if: >-
+      !github.event.issue.pull_request
+      && vars.AUDIENCE_ENABLED == 'true'
+      && github.event.comment.user.type != 'Bot'
+      && startsWith(github.event.comment.body, '/')
+      && (contains(github.event.issue.labels.*.name, 'webcast') || contains(github.event.issue.labels.*.name, 'poll'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      issues: write
+    steps:
+      - name: Execute allowlisted command
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { comment, issue } = context.payload;
+            const login = comment.user.login;
+            const react = (content) =>
+              github.rest.reactions.createForIssueComment({ ...context.repo, comment_id: comment.id, content });
+            const [cmd, arg = ''] = comment.body.trim().split('\n')[0].trim().toLowerCase().split(/\s+/);
+
+            if (cmd === '/hola') {
+              const art = ['```', '   ▄▄▄', '  (◉_◉)  /', '  /▌▐\\/', '   ▌▐', '```'].join('\n');
+              await github.rest.issues.createComment({ ...context.repo, issue_number: issue.number,
+                body: `${art}\nHola @${login}, soy **Replicante**. Este comentario lo ha escrito un workflow disparado por \`issue_comment\`. 🌧️` });
+            } else if (cmd === '/label') {
+              const name = `tema:${arg.replace(/[^a-z0-9-]/g, '')}`;
+              if (issue.user.login !== login) { await react('-1'); return; }
+              const exists = await github.rest.issues.getLabel({ ...context.repo, name }).then(() => true, () => false);
+              if (!exists) { await react('confused'); return; }
+              await github.rest.issues.addLabels({ ...context.repo, issue_number: issue.number, labels: [name] });
+              await react('+1');
+            } else if (cmd === '/vota') {
+              const isPoll = issue.labels.some((l) => l.name === 'poll');
+              await react(isPoll && ['a', 'b', 'c'].includes(arg) ? '+1' : 'confused');
+            }

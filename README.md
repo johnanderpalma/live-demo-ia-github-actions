@@ -46,6 +46,7 @@ No hay backend ni secretos. El Live Wall de la presentación lee directamente la
 | [`scripts/`](scripts) | `github-setup.ps1` (Pages, entorno, ruleset, labels y voluntario) y `rename-folder.ps1`. |
 | [`iac/`](iac) | **Plantilla opcional de Azure**, sin uso en el despliegue actual. Ver [`iac/README.md`](iac/README.md). |
 | [`docs/guion-presentacion.md`](docs/guion-presentacion.md) | Guion slide a slide con argumentario. |
+| [`docs/contexto-sesion.md`](docs/contexto-sesion.md) | Decisiones, estado y pendientes para continuar con un agente de IA. |
 
 ## Workflows
 
@@ -152,3 +153,4 @@ Para un dominio propio, compila con `BASE_PATH=/`.
 - **Replicante** es una mascota original en pixel-art. Toma solo la estética neo-noir y cyberpunk; no usa personajes, caras, logotipos ni diálogos de ninguna película, ni el artwork o las mascotas de GitHub.
 - La tipografía [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) se distribuye con licencia SIL OFL 1.1 ([`src/public/fonts/OFL.txt`](src/public/fonts/OFL.txt)).
 - Código bajo [licencia MIT](LICENSE) · © 2026 John Ander Palma Fraga.
+
